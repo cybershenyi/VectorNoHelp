@@ -4525,7 +4525,7 @@ variable-list-end	{0}, {1}	{0}和{1}
 	Warp Options	变形选项
 	Warp Tool	变形工具
 	Wave…	波形…
-	Web	Web
+	Web	网页
 	Web 1920×1080	Web 1920×1080
 	Web Safe 216	Web 安全色 216
 	Web Safe RGB	网页安全 RGB
@@ -6182,7 +6182,7 @@ liquify-list-end	{0}, {1}	{0}和{1}
 	Reset Painting	重置绘画
 	Reset Tracing	重置描摹
 	Reset Typography	重置文字排版
-	Reset Web	重置 Web
+	Reset Web	重置网页
 	Printing & Proofing	打印和打样
 	Social Landscape Post 1200×630	社交横版帖子 1200×630
 	Social Tall Post 1000×1500	社交竖版帖子 1000×1500
@@ -10926,3 +10926,19 @@ breakText	Glyphs	字形
 # #5804 native-picked raster editor (draft translations; native review welcome).
 	Edit Original with:	编辑原稿所用应用：
 file-filter	Applications	应用程序
+	Quick Export	快速导出
+	Confirm export settings before using F12.	请先确认导出前设置，再使用 F12。
+	No document is open.	未打开文档。
+	Open the original PDF first.	请先打开原始 PDF，或在导出前设置中选择其他模式。
+	The PDF does not allow changes.	原始 PDF 不允许修改，已停止导出。
+	Choose a different file to protect the open document.	为保护已打开的文档，请选择其他文件名。
+	Rename Tab	重命名标签页
+	PDF metadata	PDF 元数据
+	Keep original PDF metadata and encryption	保留原始编码软件、元数据和加密方式
+	Remove document metadata	清除文档元数据
+	Use VectorCraft metadata	保留 VectorCraft 编码元数据
+	The exported copy will not be encrypted.	此模式导出的副本不加密。
+	Enter the original PDF password	请输入原始 PDF 密码
+	Automatic updates are disabled for this beta.	此测试版已关闭自动更新。
+	Quick Export Settings	导出前设置
+	Download VectorNoHelp updates from GitHub Releases.	请到 GitHub 的 cybershenyi/VectorNoHelp 发布页下载新版。

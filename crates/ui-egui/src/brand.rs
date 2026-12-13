@@ -1,4 +1,4 @@
-//! The VectorCraft brand mark: the app icon (the engraved dragon, `assets/app-icon/`, see its
+//! The VectorNoHelp goose and pen icon ( `assets/app-icon/`, see its
 //! README). The PNG carries the icon's rounded corners; it is decoded once and shared by the app
 //! bar's `Picture` and the About box, which upload and mipmap it themselves.
 
@@ -7,7 +7,7 @@ use std::sync::{Arc, OnceLock};
 use egui::{Color32, ColorImage};
 
 /// 128 px: sharp at 44 pt on a 2× display.
-const ICON_PNG: &[u8] = include_bytes!("../../../assets/app-icon/hicolor/128x128/apps/ai.storyteller.vectorcraft.png");
+const ICON_PNG: &[u8] = include_bytes!("../../../assets/app-icon/vectornohelp-128.png");
 
 /// The key a `Picture` stores the brand mark's texture under.
 pub(crate) const BRAND_KEY: u64 = 0x5643_4252_414e_4421;

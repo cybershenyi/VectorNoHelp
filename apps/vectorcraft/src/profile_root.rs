@@ -7,9 +7,9 @@ use std::path::{Path, PathBuf};
 
 use craft_nightly::AppProfileSpec;
 
-use crate::prefs_dir::profile::{PORTABLE_DATA_DIR, PORTABLE_MARKERS};
+use crate::prefs_dir::profile::{APP_FOLDER, APP_FOLDER_LOWER, PORTABLE_DATA_DIR, PORTABLE_MARKERS};
 
-const STABLE_DIR_NAMES: [&str; 2] = ["VectorCraft", "vectorcraft"];
+const STABLE_DIR_NAMES: [&str; 2] = [APP_FOLDER, APP_FOLDER_LOWER];
 
 const FORBIDDEN_ENV_VARS: [&str; 2] = ["VECTORCRAFT_CONFIG_DIR", "VECTORCRAFT_NO_PREFS"];
 
@@ -94,9 +94,9 @@ fn extra_forbidden_roots_with(env: impl Fn(&str) -> Option<OsString>, exe: Optio
             let library = home.join("Library");
             roots.push(library.join("Preferences").join(format!("{}.plist", vectorcraft_ui_egui::os_window::APP_ID)));
             roots.push(library.join("Saved Application State").join(format!("{}.savedState", vectorcraft_ui_egui::os_window::APP_ID)));
-            roots.push(home.join("Applications").join("VectorCraft.app"));
+            roots.push(home.join("Applications").join(format!("{}.app", vectorcraft_ui_egui::os_window::APP_NAME)));
         }
-        roots.push(PathBuf::from("/Applications/VectorCraft.app"));
+        roots.push(PathBuf::from(format!("/Applications/{}.app", vectorcraft_ui_egui::os_window::APP_NAME)));
     }
 
     if let Some(exe) = exe {
@@ -128,10 +128,10 @@ mod tests {
     #[test]
     fn spec_preserves_vectorcraft_invariants() {
         let spec = app_profile_spec();
-        assert_eq!(spec.app_id, "vectorcraft");
-        assert_eq!(spec.display_name, "VectorCraft");
+        assert_eq!(spec.app_id, vectorcraft_ui_egui::os_window::SETTINGS_APP_ID);
+        assert_eq!(spec.display_name, vectorcraft_ui_egui::os_window::APP_NAME);
         assert_eq!(spec.stable_dir_names, &STABLE_DIR_NAMES);
-        assert_eq!(spec.stable_package_id, "ai.storyteller.vectorcraft");
+        assert_eq!(spec.stable_package_id, vectorcraft_ui_egui::os_window::APP_ID);
         assert_eq!(spec.nightly_package_id, "ai.storyteller.vectorcraft.nightly");
         assert_eq!(spec.profile_root_env, None);
         assert_eq!(spec.forbidden_env_vars, &FORBIDDEN_ENV_VARS);
@@ -160,17 +160,19 @@ mod tests {
         }
         #[cfg(all(unix, not(target_os = "macos")))]
         {
-            assert!(roots.contains(&home.join(".var/app/ai.storyteller.vectorcraft")));
+            assert!(roots.contains(&home.join(".var/app/com.cybershenyi.vectorcraft")));
             assert!(roots.contains(&PathBuf::from("/usr/bin/vectorcraft")));
             assert!(roots.contains(&PathBuf::from("/usr/local/bin/vectorcraft")));
             assert!(roots.contains(&PathBuf::from("/opt/vectorcraft")));
         }
         #[cfg(target_os = "macos")]
         {
-            assert!(roots.contains(&home.join("Library/Preferences/ai.storyteller.vectorcraft.plist")));
-            assert!(roots.contains(&home.join("Library/Saved Application State/ai.storyteller.vectorcraft.savedState")));
-            assert!(roots.contains(&home.join("Applications/VectorCraft.app")));
-            assert!(roots.contains(&PathBuf::from("/Applications/VectorCraft.app")));
+            use vectorcraft_ui_egui::os_window::{APP_ID, APP_NAME};
+            assert!(roots.contains(&home.join(format!("Library/Preferences/{APP_ID}.plist"))));
+            assert!(roots.contains(&home.join(format!("Library/Saved Application State/{APP_ID}.savedState"))));
+            let bundle = format!("Applications/{APP_NAME}.app");
+            assert!(roots.contains(&home.join(&bundle)));
+            assert!(roots.contains(&PathBuf::from("/").join(bundle)));
         }
     }
 

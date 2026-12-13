@@ -443,7 +443,8 @@ fn hints_name_keys_as_the_menus_do() {
 }
 
 /// As the window narrows, the app bar gives up its right-hand controls one at a time, each before the one after it:
-/// Discord, the search and last the workspace switcher; each keeps its whole width until it goes. Whatever shows lies inside the window. Safe Mode's rows are in `tests/safe_mode.rs`, whose
+/// the language, brightness and UI-scaling switches, the search and last the workspace switcher; each keeps its whole
+/// width until it goes. Whatever shows lies inside the window. Safe Mode's rows are in `tests/safe_mode.rs`, whose
 /// process owns the Safe Mode switch.
 #[test]
 fn the_app_bar_gives_up_its_right_hand_controls_in_order() {
@@ -451,8 +452,8 @@ fn the_app_bar_gives_up_its_right_hand_controls_in_order() {
     let app = crate::VectorcraftApp::new(Session::new(), Default::default());
     // The bar is the shell's title bar, which only the whole window's frame draws.
     let mut bar = Shown::new(app, egui::vec2(1600.0, 600.0), |app, ui| app.ui(ui));
-    // In the order the bar gives them up; the search's name goes on with its chord.
-    let controls = ["Discord", "Search commands", "Choose a workspace"];
+    // In the order the bar gives them up; the switcher's name is its tooltip.
+    let controls = ["简体中文", "Light", "100%", "Search commands", "Choose a workspace"];
     let mut before: Option<Vec<bool>> = None;
     let mut search_widths = vec![];
     for width in (30..=160).rev().map(|w| w as f32 * 10.0) {
@@ -470,7 +471,7 @@ fn the_app_bar_gives_up_its_right_hand_controls_in_order() {
         if let Some(before) = &before {
             assert!(on.iter().zip(before).all(|(now, was)| !now || *was), "{width}: a control came back as the window narrowed: {on:?}");
         }
-        if let Some(search) = shown[1] {
+        if let Some(search) = shown[3] {
             search_widths.push(search.rect.width());
         }
         before = Some(on);
@@ -532,6 +533,44 @@ fn the_title_bars_close_button_closes_the_window() {
     assert!(asks, "the close asks about the modified document");
 }
 
+/// The three quick switches set the preference each is named for, and the bar shows the next state.
+#[test]
+fn the_app_bar_quick_switches_set_their_preferences() {
+    crate::i18n::set_current(crate::i18n::Lang::EN);
+    let mut app = crate::VectorcraftApp::new(Session::new(), Default::default());
+    app.session.prefs.interface_language = "en".into();
+    let mut bar = Shown::new(app, egui::vec2(1600.0, 600.0), |app, ui| super::app_bar_for_test(ui, app));
+    bar.frame(Vec::new()).frame(Vec::new());
+
+    // Brightness: the default dark theme gives way to light, and back.
+    let theme = bar.app_bar_control("Light").unwrap_or_else(|| panic!("no brightness switch in {:?}", bar.names()));
+    bar.click_on(&theme);
+    assert_eq!(bar.app().session.prefs.ui_brightness, "light");
+    bar.frame(Vec::new());
+    assert!(bar.names().iter().any(|name| name == "Dark"), "the switch now offers Dark: {:?}", bar.names());
+    bar.click_on(&theme);
+    assert_eq!(bar.app().session.prefs.ui_brightness, "mediumDark");
+
+    // UI scaling: a click steps up the scale and the label follows it.
+    let scale = bar.app_bar_control("100%").unwrap_or_else(|| panic!("no scaling switch in {:?}", bar.names()));
+    bar.click_on(&scale);
+    assert_eq!(bar.app().session.prefs.ui_scaling, 1.25);
+    bar.frame(Vec::new());
+    assert!(bar.names().iter().any(|name| name == "125%"), "the switch now shows the new scale: {:?}", bar.names());
+    bar.click_on(&scale);
+    assert_eq!(bar.app().session.prefs.ui_scaling, 1.5);
+
+    // Language: the button names the other language in that language.
+    let language = bar.app_bar_control("简体中文").unwrap_or_else(|| panic!("no language switch in {:?}", bar.names()));
+    bar.click_on(&language);
+    assert_eq!(bar.app().session.prefs.interface_language, "zh-hans");
+    // The label follows the language the frame applies; checked without a frame, whose Home screen the
+    // measuring guard in the test harness rejects once it has words to overlay.
+    crate::i18n::set_current(crate::i18n::Lang::from_code("zh-hans").unwrap());
+    assert_eq!(super::language_target().name(), "English", "the switch now offers English");
+    crate::i18n::set_current(crate::i18n::Lang::EN);
+}
+
 /// The app bar's right-hand controls stand at least `space.gap.item` apart, the gap between neighboring controls in a
 /// bar, so a hovered control's highlight does not touch the one beside it.
 #[test]
@@ -546,7 +585,7 @@ fn the_app_bar_keeps_its_right_hand_controls_an_item_gap_apart() {
     });
     bar.frame(Vec::new()).frame(Vec::new());
     assert!(gap.get() > 0.0, "the item gap is read from the theme");
-    let controls = ["Discord", "Search commands", "Choose a workspace"];
+    let controls = ["简体中文", "Light", "100%", "Search commands", "Choose a workspace"];
     let rects: Vec<egui::Rect> = controls.iter().map(|c| bar.app_bar_control(c).unwrap_or_else(|| panic!("{c} shows")).rect).collect();
     for pair in rects.windows(2) {
         let between = pair[1].left() - pair[0].right();
@@ -2092,7 +2131,7 @@ fn the_zoom_hint_follows_animated_zoom() {
 fn window_title_with_no_document_is_the_app_name() {
     let app = crate::VectorcraftApp::new(Session::new(), Default::default());
     let title = super::window_title(&app);
-    assert!(title.contains("VectorCraft"), "{title}");
+    assert!(title.contains(crate::os_window::name()), "{title}");
 }
 
 /// The window's title names the active file and the app, and unsaved changes mark it.
@@ -2101,11 +2140,11 @@ fn window_title_follows_the_active_file() {
     let mut app = crate::VectorcraftApp::new(Session::new(), Default::default());
     app.run("file.new", json!({"width": 100, "height": 100, "name": "foo.svg"})).unwrap();
     let saved = super::window_title(&app);
-    assert!(saved.contains("foo.svg") && saved.contains("VectorCraft"), "{saved}");
+    assert!(saved.contains("foo.svg") && saved.contains(crate::os_window::name()), "{saved}");
     app.run("shape.rectangle", json!({"x": 0, "y": 0, "width": 10, "height": 10})).unwrap();
     let modified = super::window_title(&app);
     assert!(
-        modified != saved && modified.contains("foo.svg") && modified.contains("VectorCraft"),
+        modified != saved && modified.contains("foo.svg") && modified.contains(crate::os_window::name()),
         "an edit marks the title: {saved} then {modified}"
     );
 }

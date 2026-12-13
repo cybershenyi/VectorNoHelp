@@ -19,6 +19,8 @@ fn main() -> Result<(), String> {
     println!("cargo:rerun-if-env-changed=VECTORCRAFT_BUILD_CHANNEL");
     println!("cargo:rerun-if-env-changed=VECTORCRAFT_VERSION");
     println!("cargo:rerun-if-env-changed=VECTORCRAFT_OVERRIDE_VERSION");
+    println!("cargo:rerun-if-env-changed=VECTORCRAFT_DISPLAY_VERSION");
+    println!("cargo:rerun-if-env-changed=VECTORCRAFT_BETA");
     let nightly = match std::env::var("VECTORCRAFT_BUILD_CHANNEL").as_deref() {
         Ok("nightly-v1") => {
             println!("cargo:rustc-cfg=vectorcraft_nightly_v1");
@@ -40,7 +42,11 @@ fn main() -> Result<(), String> {
             }
         }
     } else {
-        std::env::var("CARGO_PKG_VERSION").unwrap_or_default()
+        // The fork appends its own build to the upstream version; the package version stays semver.
+        std::env::var("VECTORCRAFT_DISPLAY_VERSION")
+            .ok()
+            .filter(|version| !version.trim().is_empty())
+            .unwrap_or_else(|| std::env::var("CARGO_PKG_VERSION").unwrap_or_default())
     };
     println!("cargo:rustc-env=VECTORCRAFT_BUILT_VERSION={built_version}");
 

@@ -813,9 +813,18 @@ impl VectorcraftApp {
         let confined = self.automation_scope(&ctx);
         if let Err(msg) = file_access::confine(confined.as_ref(), || {
             vectorcraft_engine::guard::catch_panic(|| {
-                self.handle_input(&ctx);
+                if self.ui.quick_dialog.is_none() {
+                    if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::F12)) {
+                        crate::quick::start(self, None);
+                    }
+                    self.handle_input(&ctx);
+                }
                 self.ui_frame(ui);
-                self.window_keys(&ctx);
+                if self.ui.quick_dialog.is_some() {
+                    crate::quick::show(self, &ctx);
+                } else {
+                    self.window_keys(&ctx);
+                }
                 io::save::after_ui(self, &ctx);
                 // What the canvas, a panel, a dialog or a window key changed in this pass reaches
                 // the plug-ins that react to it now, since an idle app draws no further frame; a

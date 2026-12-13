@@ -17,7 +17,9 @@ use craft::update::updater::{Action, Status, Updater};
 /// profile fence refuses.
 #[cfg(not(target_arch = "wasm32"))]
 const fn app_updates_allowed_for(identity: crate::os_window::LaunchIdentity) -> bool {
-    crate::os_window::stable_services_for(identity)
+    // The bundled upstream feed distributes a different application.
+    let _ = identity;
+    false
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -123,8 +125,8 @@ pub(crate) fn check(app: &mut VectorcraftApp) -> Result<Value, String> {
                 // One notice is enough: a second Check while it is open shows nothing new.
                 if !h.is_open::<HostedAlert>() {
                     h.open(HostedAlert::new(Alert::new(
-                        tl!("VectorCraft Updates").to_string(),
-                        tl!("VectorCraft Nightly's updates come from ArtCraft Launcher.").to_string(),
+                        crate::os_window::name().to_string(),
+                        tl!("Download VectorNoHelp updates from GitHub Releases.").to_string(),
                     )));
                 }
             });
@@ -145,7 +147,7 @@ pub(crate) fn check(app: &mut VectorcraftApp) -> Result<Value, String> {
     #[cfg(target_arch = "wasm32")]
     dialogs.with(|h| {
         h.open(HostedAlert::new(Alert::new(
-            tl!("VectorCraft Updates").to_string(),
+            crate::os_window::name().to_string(),
             tl!("Update check is not supported in the web browser.").to_string(),
         )));
     });
@@ -474,6 +476,7 @@ mod tests {
     fn repeated_logic_ticks_do_not_request_startup_repaints() {
         let mut app = VectorcraftApp::new(Session::new(), crate::Services::default());
         app.updates_rt = Runtime::for_identity(crate::os_window::LaunchIdentity::Stable);
+        app.updates_rt.allowed = true;
         app.set_startup_update_check(true);
         let ctx = crate::testing::ui_context();
         let (repaint, repaints) = std::sync::mpsc::channel();
@@ -501,6 +504,7 @@ mod tests {
     fn hidden_window_passes_do_not_count_toward_the_startup_wait() {
         let mut app = VectorcraftApp::new(Session::new(), crate::Services::default());
         app.updates_rt = Runtime::for_identity(crate::os_window::LaunchIdentity::Stable);
+        app.updates_rt.allowed = true;
         app.set_startup_update_check(true);
         let ctx = crate::testing::ui_context();
         let pass = |work: &mut dyn FnMut(&egui::Context)| {
@@ -622,6 +626,7 @@ mod tests {
     fn the_updater_is_built_only_when_used() {
         let mut app = VectorcraftApp::new(Session::new(), crate::Services::default());
         app.updates_rt = Runtime::for_identity(crate::os_window::LaunchIdentity::Stable);
+        app.updates_rt.allowed = true;
         assert!(app.updates_rt.updater.is_none(), "the runtime built an updater at once");
         let ctx = crate::testing::ui_context();
         for _ in 0..(STARTUP_CHECK_PASSES * 4) {
@@ -639,11 +644,11 @@ mod tests {
     #[cfg(not(target_arch = "wasm32"))]
     fn a_nightly_never_checks_downloads_or_installs_an_update() {
         use crate::os_window::LaunchIdentity;
-        assert!(app_updates_allowed_for(LaunchIdentity::Stable));
+        assert!(!app_updates_allowed_for(LaunchIdentity::Stable));
         assert!(!app_updates_allowed_for(LaunchIdentity::NightlyV1));
         assert!(Runtime::for_identity(LaunchIdentity::NightlyV1).updater.is_none());
         assert!(Runtime::for_identity(LaunchIdentity::NightlyV1).updater().is_none());
-        assert!(Runtime::for_identity(LaunchIdentity::Stable).allowed);
+        assert!(!Runtime::for_identity(LaunchIdentity::Stable).allowed);
 
         let mut app = app_with_saved_object();
         // A nightly's runtime has no updater at all, so not even the frame that gives the app its

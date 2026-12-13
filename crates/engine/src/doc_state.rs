@@ -51,6 +51,7 @@ pub struct DocState {
     pub selection: Selection,
     pub history: History,
     pub path: Option<String>,
+    pub tab_alias: Option<String>,
     /// Increments on every change (also selection and view-only changes); UIs re-render when it
     /// moves. Not a dirty flag: see [`DocState::is_dirty`].
     pub revision: u64,
@@ -596,6 +597,7 @@ impl DocState {
             last_transform: None,
             last_selection_cmd: None,
             recalled_selection: RecalledSelection::default(),
+            tab_alias: None,
             uid: NEXT_DOC_UID.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
             activated: 0,
             reverts: 0,

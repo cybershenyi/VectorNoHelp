@@ -832,6 +832,10 @@ pub struct UiState {
     /// The Home screen's recent files' order. Not saved.
     #[serde(skip)]
     pub home_sort: RecentSort,
+    #[serde(default)]
+    pub(crate) quick_pdf: Option<crate::quick::Policy>,
+    #[serde(skip)]
+    pub(crate) quick_dialog: Option<crate::quick::Dialog>,
     /// Recorded actions (Actions panel), persisted with the UI preferences under their old key.
     #[serde(rename = "action_sets", default = "crate::panels::actions::default_list", with = "crate::panels::actions::prefs")]
     pub actions: craft::automation::actions::ActionList,
@@ -1611,6 +1615,8 @@ impl Default for UiState {
             draw_mode: 0,
             home_view: RecentView::default(),
             home_sort: RecentSort::default(),
+            quick_pdf: None,
+            quick_dialog: None,
             actions: crate::panels::actions::default_list(),
             action_set: None,
             actions_panel: Default::default(),

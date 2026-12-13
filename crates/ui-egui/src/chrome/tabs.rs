@@ -33,7 +33,7 @@ fn view_tab_title(d: &vectorcraft_engine::DocState, number: Option<u32>, marked:
 /// or for a view of a document with more than one view, "Name:2*"; the `*` only when `marked`.
 fn view_tab_name(d: &vectorcraft_engine::DocState, number: Option<u32>, marked: bool) -> String {
     let number = number.map(|n| format!(":{n}")).unwrap_or_default();
-    format!("{}{number}{}", d.title(), if marked && d.is_dirty() { "*" } else { "" })
+    format!("{}{number}{}", d.tab_alias.clone().unwrap_or_else(|| d.title()), if marked && d.is_dirty() { "*" } else { "" })
 }
 
 /// The title of window `w`, a view of document `d`: with the view's zoom and Outline or Preview,
@@ -146,7 +146,8 @@ pub fn doc_tabs(app: &mut VectorcraftApp, ui: &mut Ui) {
                     run_reporting(app, "window.arrange.consolidateAllWindows", json!({"index": index, "view": view}));
                 }
             }
-            // This strip has no context menu, activation, OS file drop or empty-room double click.
+            DocumentTabsEvent::Activated(w) => crate::quick::rename(app, w.0, None),
+            DocumentTabsEvent::ContextMenu(req) => crate::quick::rename(app, req.key.0, Some(req.at)),
             _ => {}
         }
     }

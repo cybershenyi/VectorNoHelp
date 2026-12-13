@@ -22,6 +22,7 @@ use serde_json::Value;
 const MAX_CATALOG_BYTES: usize = 8 << 20;
 
 fn main() {
+    println!("cargo::rerun-if-env-changed=VECTORCRAFT_BETA");
     if let Err(e) = pack_catalogs() {
         println!("cargo::error=packing the interface language catalogs: {e}");
     }

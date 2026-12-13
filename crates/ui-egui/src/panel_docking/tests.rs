@@ -889,7 +889,9 @@ fn other_function_keys_and_keyboard_guards_keep_their_routes() {
     h.app.run("window.panel", json!({"panel": "layers"})).unwrap();
     let platform = crate::keymap::platform();
     let keymap = commands::keymap(&h.ctx).expect("a frame ran");
-    for (chord, command) in [("F8", "ui.symbolOptions"), ("F12", "file.revert")] {
+    let quick = Trigger::parse("F12").unwrap().effective(platform);
+    assert!(!keymap.bindings(&CommandRef::new("file.revert")).iter().any(|b| b.trigger.effective(platform) == quick));
+    for (chord, command) in [("F8", "ui.symbolOptions")] {
         let want = Trigger::parse(chord).expect("a trigger").effective(platform);
         assert!(keymap.bindings(&CommandRef::new(command)).iter().any(|b| b.trigger.effective(platform) == want), "{chord} runs {command}");
     }

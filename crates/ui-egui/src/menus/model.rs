@@ -86,7 +86,7 @@ pub(crate) fn home_showing(app: &VectorcraftApp) -> bool {
 /// because the catalog's rows read `Hide VectorCraft`, and the layout fills it in only afterwards.
 pub(crate) fn translate_label(english: &'static str) -> String {
     let source = english.replace("{app}", APP_NAME);
-    crate::i18n::tr(crate::i18n::current(), &source).to_owned()
+    crate::i18n::tr(crate::i18n::current(), &source).replace(APP_NAME, crate::os_window::name())
 }
 
 /// What the menus' rows depend on, cheaply (no allocation): commands run, the active document,
@@ -219,7 +219,7 @@ fn refresh_shortcuts(app: &mut VectorcraftApp, target: Target) {
 
 /// Lays `app.menus.bar` out for `target` into `app.menus.laid`, which is edited only when the laid-out bar differs.
 fn lay_out(app: &mut VectorcraftApp, target: Target) {
-    let options = LayoutOptions::new(APP_NAME).label(&translate_label);
+    let options = LayoutOptions::new(crate::os_window::name()).label(&translate_label);
     let laid = layout(&app.menus.bar, target, &options).bar;
     if *app.menus.laid != laid {
         app.menus.laid.edit(|l| *l = laid);
@@ -630,7 +630,11 @@ pub(crate) fn item_title(app: &VectorcraftApp, lang: crate::i18n::Lang, id: &str
     {
         return format!("{}…", crate::i18n::tr(lang, page));
     }
-    shown_label(app, id, params, label)
+    let title = shown_label(app, id, params, label);
+    match id {
+        "help.about" | "app.quit" | "help.discover" => title.replace(APP_NAME, crate::os_window::name()),
+        _ => title,
+    }
 }
 
 /// The tree turned into the bar's nodes, with the state of every item it keeps.

@@ -674,11 +674,23 @@ pub fn control_bar(app: &mut VectorcraftApp, ui: &mut Ui) {
     let mut picked = None;
     // PLAN: Crop Image's Apply and Cancel are `Bar::commit_cancel`, but chrome-w10's `control_bar_options(app, ui)`
     // takes no bar to put them on; chrome-w10 draws them as members.
-    let mut bar = Bar::new(tl!("Control"), BarKind::Options).gap(Gap::Tight).trailing(|ui, _| panel_menu(ui, &menu_rows, &mut picked));
+    let ready = app.ui.quick_pdf.is_some() && app.session.active().is_some();
+    let mut export = false;
+    let mut settings = false;
+    let mut bar = Bar::new(tl!("Control"), BarKind::Options).gap(Gap::Tight).trailing(|ui, _| {
+        export |= Button::new(tl!("Quick Export")).tooltip("F12").enabled(ready).show(ui).clicks > 0;
+        settings |= Button::new(tl!("Quick Export Settings")).show(ui).clicks > 0;
+        panel_menu(ui, &menu_rows, &mut picked);
+    });
     if floating {
         bar = bar.surface(SurfaceKind::Floating);
     }
     bar.show(ui, |ui, _| members(app, ui));
+    if settings {
+        app.ui.quick_dialog = Some(crate::quick::Dialog::Settings(app.ui.quick_pdf.unwrap_or(crate::quick::Policy::Original)));
+    } else if export {
+        crate::quick::start(app, None);
+    }
     if let Some((id, params)) = picked {
         crate::menus::invoke(app, id, params);
     }

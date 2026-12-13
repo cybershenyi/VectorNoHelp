@@ -37,10 +37,20 @@ esac
 # Keep in sync with LSMinimumSystemVersion in Info.plist.in.
 export MACOSX_DEPLOYMENT_TARGET=11.0
 IDENTITY="${MACOS_SIGN_IDENTITY:--}"
-SHORT_VERSION="${VERSION%%-*}"
-WORK="$CARGO_TARGET_DIR/macos-package"
-APP="$WORK/VectorCraft.app"
-DMG="$DIST/vectorcraft-$VERSION-macos-$ARCH.dmg"
+# Keep the fork and its beta separate from the upstream installation.
+APP_NAME="VectorNoHelp"
+ZH_NAME="Vector不求人"
+if [[ -n "${VECTORCRAFT_BETA:-}" ]]; then
+  APP_NAME+=" Beta"
+  ZH_NAME+=" Beta"
+fi
+APP_EXECUTABLE="${VECTORCRAFT_APP_EXECUTABLE:-VectorNoHelp}"
+BUNDLE_ID="${VECTORCRAFT_BUNDLE_ID:-com.cybershenyi.vectorcraft${VECTORCRAFT_BETA:+.beta}}"
+DOC_UTI="${VECTORCRAFT_DOC_UTI:-com.cybershenyi.vectorcraft.document}"
+SHORT_VERSION="${VECTORCRAFT_SHORT_VERSION:-${VERSION%%-*}}"
+WORK="$CARGO_TARGET_DIR/macos-package-${VERSION//[^a-zA-Z0-9.-]/_}"
+APP="$WORK/$APP_NAME.app"
+DMG="$DIST/VectorNoHelp-$VERSION-macos-$ARCH.dmg"
 CLI_ZIP="$DIST/vectorcraft-cli-$VERSION-macos-$ARCH.zip"
 
 NOTARIZE=0
@@ -130,14 +140,37 @@ stapler_retry() {
 echo "==> assembling $APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 # Executable and icon carry the display name (CFBundleExecutable / CFBundleIconFile).
-cp "$WORK/bin/vectorcraft" "$APP/Contents/MacOS/VectorCraft"
+cp "$WORK/bin/vectorcraft" "$APP/Contents/MacOS/$APP_EXECUTABLE"
 # The CLI too, beside the app: the ArtCraft Launcher finds `vectorcraft-cli` next to the app's
 # executable and registers `vectorcraft-cli mcp` for agents.
 cp "$WORK/bin/vectorcraft-cli" "$APP/Contents/MacOS/vectorcraft-cli"
-cp "$ROOT/assets/app-icon/vectorcraft.icns" "$APP/Contents/Resources/VectorCraft.icns"
+cp "$ROOT/assets/app-icon/vectornohelp.icns" "$APP/Contents/Resources/VectorCraft.icns"
 sed -e "s/@VERSION@/$VERSION/g" -e "s/@SHORT_VERSION@/$SHORT_VERSION/g" \
   -e "s/@BUILD_SHA@/${VECTORCRAFT_BUILD_SHA:-unknown}/g" \
   "$HERE/Info.plist.in" >"$APP/Contents/Info.plist"
+# The template carries the upstream identity; the fork's names and bundle id are set here.
+plist() { /usr/libexec/PlistBuddy -c "$1" "$APP/Contents/Info.plist"; }
+plist "Set :CFBundleDisplayName \"$APP_NAME\""
+plist "Set :CFBundleName \"$APP_NAME\""
+plist "Set :CFBundleExecutable \"$APP_EXECUTABLE\""
+plist "Set :CFBundleIdentifier \"$BUNDLE_ID\""
+plist "Set :CFBundleDocumentTypes:1:CFBundleTypeName \"$APP_NAME Template\""
+if [[ -n "${VECTORCRAFT_BETA:-}" ]]; then
+  plist "Set :CFBundleDocumentTypes:0:LSHandlerRank Alternate"
+  plist "Set :CFBundleDocumentTypes:1:LSHandlerRank Alternate"
+fi
+plist "Set :CFBundleDocumentTypes:0:CFBundleTypeName \"$APP_NAME Document\""
+plist "Set :CFBundleDocumentTypes:0:LSItemContentTypes:0 \"$DOC_UTI\""
+plist "Set :UTExportedTypeDeclarations:0:UTTypeIdentifier \"$DOC_UTI\""
+plist "Set :UTExportedTypeDeclarations:0:UTTypeDescription \"$APP_NAME Document\""
+for locale in en zh-Hans zh-Hant; do
+  title="$ZH_NAME"
+  if [[ "$locale" = en ]]; then title="$APP_NAME"; fi
+  r="$APP/Contents/Resources/$locale.lproj"
+  mkdir -p "$r"
+  printf '"CFBundleName" = "%s";\n"CFBundleDisplayName" = "%s";\n' "$title" "$title" > "$r/InfoPlist.strings"
+  plutil -lint "$r/InfoPlist.strings"
+done
 plutil -lint "$APP/Contents/Info.plist"
 printf 'APPL????' >"$APP/Contents/PkgInfo"
 # The licences of the craft-fonts fonts embedded in the binary (release builds).
@@ -145,8 +178,8 @@ copy_docs "$APP/Contents/Resources"
 
 # Sign inside-out: nested code first, then the bundle itself (no --deep on the final signature).
 # The bundled CLI is nested executable code; sign it before sealing the app bundle.
-sign --options runtime --identifier ai.storyteller.vectorcraft-cli "$APP/Contents/MacOS/vectorcraft-cli"
-sign --options runtime --entitlements "$HERE/entitlements.plist" "$APP/Contents/MacOS/VectorCraft"
+sign --options runtime --identifier "$BUNDLE_ID-cli" "$APP/Contents/MacOS/vectorcraft-cli"
+sign --options runtime --entitlements "$HERE/entitlements.plist" "$APP/Contents/MacOS/$APP_EXECUTABLE"
 sign --options runtime --entitlements "$HERE/entitlements.plist" "$APP"
 codesign --verify --strict --deep --verbose=2 "$APP"
 
@@ -162,7 +195,7 @@ fi
 echo "==> building $DMG"
 STAGE="$WORK/dmg"
 mkdir -p "$STAGE"
-ditto "$APP" "$STAGE/VectorCraft.app"
+ditto "$APP" "$STAGE/$APP_NAME.app"
 ln -s /Applications "$STAGE/Applications"
 # Finder window layout: background, icon size and positions (packaging/macos/dmg/README.md).
 mkdir -p "$STAGE/.background"
@@ -188,15 +221,14 @@ hdiutil_retry() {
     sleep $((attempt * 10))
   done
 }
-hdiutil_retry create create -srcfolder "$STAGE" -volname "VectorCraft" -fs HFS+ -format UDZO -imagekey zlib-level=9 -ov "$DMG"
+hdiutil_retry create create -srcfolder "$STAGE" -volname "$APP_NAME" -fs HFS+ -format UDZO -imagekey zlib-level=9 -ov "$DMG"
 sign "$DMG"
 codesign --verify --strict --verbose=2 "$DMG"
 # The app inside the image must still pass --strict, so a makehybrid-style regression can't ship.
-MOUNT="$WORK/dmg-check"
-rm -rf "$MOUNT"
-mkdir -p "$MOUNT"
+MOUNT="$(mktemp -d /private/tmp/vectornohelp-check.XXXXXX)"
+trap 'rmdir "$MOUNT" 2>/dev/null || true' EXIT
 hdiutil_retry attach attach -nobrowse -readonly -mountpoint "$MOUNT" "$DMG" >/dev/null
-if ! codesign --verify --strict --deep --verbose=2 "$MOUNT/VectorCraft.app"; then
+if ! codesign --verify --strict --deep --verbose=2 "$MOUNT/$APP_NAME.app"; then
   hdiutil_retry detach detach "$MOUNT" >/dev/null || true
   exit 1
 fi

@@ -7,12 +7,25 @@
 //! service exists ([`select_identity`], [`set_version`]). A library user (the web build, a test)
 //! gets the stable identity and this crate's own version.
 
-/// Matches the `.desktop` file and hicolor icon name, so Wayland docks pick up the icon.
-pub const APP_ID: &str = "ai.storyteller.vectorcraft";
+/// The app id every OS window of this build carries (Linux `.desktop`/icon names and Wayland rules
+/// match it).
+///
+/// The fork's own identity: it shares nothing with the upstream app, so both stay installed and run apart.
+pub const APP_ID: &str = if BETA { "com.cybershenyi.vectorcraft.beta" } else { "com.cybershenyi.vectorcraft" };
 
-/// The craft-settings app id, which the runtime keys a theme's `[apps.<id>]` pins on: neither the
-/// window id nor the channel, so it stays the same in both, and a user's theme keeps applying.
-pub const SETTINGS_APP_ID: &str = "vectorcraft";
+/// The craft-settings app id, which the runtime keys a theme's `[apps.<id>]` pins on: independent of the
+/// upstream installation. The beta keeps its existing theme settings.
+pub const SETTINGS_APP_ID: &str = if BETA { "vectorcraft-cybershenyi" } else { "vectornohelp" };
+
+/// Whether this is a beta build (`VECTORCRAFT_BETA=1` at build time). A beta carries its own window,
+/// bundle and settings identity, so it runs beside the formal build of the same code.
+pub const BETA: bool = option_env!("VECTORCRAFT_BETA").is_some();
+
+/// The preferences folder beside the platform's application-support folder.
+pub const PREFS_FOLDER: &str = if BETA { "VectorCraft-cybershenyi Beta" } else { "VectorCraft-cybershenyi" };
+
+/// The preferences folder for platforms that name it in lowercase (`~/.config`).
+pub const PREFS_FOLDER_LOWER: &str = if BETA { "vectorcraft-cybershenyi-beta" } else { "vectorcraft-cybershenyi" };
 
 /// The package, macOS bundle and Linux archive identity of a nightly-v1 build; the window and the
 /// Windows AUMID end in `.nightly-v1` instead (see [`NIGHTLY_APP_ID`]), so the two stay apart.
@@ -22,7 +35,9 @@ pub const NIGHTLY_PACKAGE_ID: &str = "ai.storyteller.vectorcraft.nightly";
 pub const NIGHTLY_APP_ID: &str = "ai.storyteller.vectorcraft.nightly-v1";
 
 /// Stable's name; `nightly`'s differs so the two are told apart in the Dock, the taskbar and menus.
-pub const APP_NAME: &str = "VectorCraft";
+/// The fork's own name keeps it apart from the upstream app's.
+pub const APP_NAME: &str = if BETA { "VectorNoHelp Beta" } else { "VectorNoHelp" };
+const CHINESE_NAME: &str = if BETA { "Vector不求人 Beta" } else { "Vector不求人" };
 pub const NIGHTLY_APP_NAME: &str = "VectorCraft Nightly";
 
 /// Immutable startup identity. The desktop selects it before any UI or runtime service is created.
@@ -70,7 +85,12 @@ pub const fn name_for(identity: LaunchIdentity) -> &'static str {
 }
 
 pub fn name() -> &'static str {
-    name_for(identity())
+    localized_name(identity(), crate::i18n::current())
+}
+
+fn localized_name(identity: LaunchIdentity, lang: crate::i18n::Lang) -> &'static str {
+    use crate::i18n::LangExt as _;
+    if identity == LaunchIdentity::Stable && lang.code().starts_with("zh") { CHINESE_NAME } else { name_for(identity) }
 }
 
 /// Whether the stable services (the updater, the control channel, the shared suite state) may run.
@@ -106,6 +126,15 @@ pub fn builder() -> egui::ViewportBuilder {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn product_name_follows_the_interface_language() {
+        use crate::i18n::{Lang, LangExt as _};
+        let zh = Lang::from_code("zh-hans").unwrap();
+        assert_eq!(localized_name(LaunchIdentity::Stable, zh), if BETA { "Vector不求人 Beta" } else { "Vector不求人" });
+        assert_eq!(localized_name(LaunchIdentity::Stable, Lang::EN), if BETA { "VectorNoHelp Beta" } else { "VectorNoHelp" });
+        assert_eq!(localized_name(LaunchIdentity::NightlyV1, zh), NIGHTLY_APP_NAME);
+    }
 
     #[test]
     fn the_nightly_identity_is_distinct_and_never_enables_stable_services() {
@@ -166,8 +195,8 @@ mod tests {
     }
 
     #[test]
-    fn the_settings_app_id_is_neither_the_window_id_nor_channel_specific() {
-        assert_eq!(SETTINGS_APP_ID, "vectorcraft");
+    fn the_settings_app_id_is_separate_for_each_channel() {
+        assert_eq!(SETTINGS_APP_ID, if BETA { "vectorcraft-cybershenyi" } else { "vectornohelp" });
         assert_ne!(SETTINGS_APP_ID, APP_ID);
         assert_ne!(SETTINGS_APP_ID, id_for(LaunchIdentity::NightlyV1));
     }

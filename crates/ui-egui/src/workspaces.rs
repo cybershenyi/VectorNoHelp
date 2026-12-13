@@ -576,6 +576,13 @@ pub fn menu_items(saved: &[String]) -> Vec<crate::menus::Node> {
 /// The app bar's workspace switcher. Its list rows are the commands Reset, New Workspace… and
 /// Manage Workspaces…; picking a workspace runs `window.workspace`.
 pub fn switcher(app: &mut VectorcraftApp, ui: &mut egui::Ui) {
+    // The built-ins' names are the source language; show them in the interface language, which can
+    // change while the app runs.
+    let lang = crate::i18n::current();
+    for w in &mut app.ui.workspaces.set.builtin {
+        let title = crate::i18n::tr(lang, &w.name).to_string();
+        w.set_title(title);
+    }
     let rows = ["window.workspace.reset", "window.workspace.new", "window.workspace.manage"].map(CommandRef::new).to_vec();
     let shown = WorkspaceSwitcher::new(&app.ui.workspaces.set).commands(rows).look(SelectLook::Quiet).show(ui);
     if let Some(id) = shown.switched {

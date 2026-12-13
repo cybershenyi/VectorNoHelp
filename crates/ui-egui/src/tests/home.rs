@@ -132,7 +132,7 @@ fn home_title_after(app: &mut VectorcraftApp, ctx: &egui::Context, size: egui::V
     let titles: Vec<egui::Rect> = crate::tests_labels::painted_shapes(&out.shapes)
         .into_iter()
         .filter_map(|(shape, transform, _)| match shape {
-            egui::Shape::Text(t) if t.galley.text() == "Welcome to VectorCraft" => Some(transform * t.visual_bounding_rect()),
+            egui::Shape::Text(t) if t.galley.text() == format!("Welcome to {}", crate::os_window::name()) => Some(transform * t.visual_bounding_rect()),
             _ => None,
         })
         .collect();
@@ -283,46 +283,32 @@ fn home_more_settings_opens_new_document_from_the_keyboard() {
     assert!(dialogs_open(&mut app, &ctx), "Enter on More Settings opens the New Document dialog");
 }
 
-/// The Home screen has a Learn section: every tutorial of the Learn panel under its skill. A
-/// tutorial shows the Learn panel at its steps and no document is opened; the Quick skill guide
-/// shows its list of skills.
 #[test]
-fn home_has_a_learn_section_that_opens_the_learn_panel() {
-    use crate::panels::learn::{self, Tab, View, catalog};
+fn home_omits_tutorials_and_community_links() {
     let mut home = home_screen(VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default()));
-    assert!(home.shows("Learn"));
-    for skill in catalog::SKILLS {
-        assert!(home.shows(skill.title), "{} is shown", skill.title);
+    for title in ["Learn", "Quick skill guide", "Community", "Join our Discord", "GitHub source code"] {
+        assert!(!home.shows(title), "{title}");
+    }
+    for skill in crate::panels::learn::catalog::SKILLS {
+        assert!(!home.shows(skill.title));
         for tutorial in skill.tutorials {
-            assert!(home.shows(tutorial.title), "{} is shown", tutorial.title);
+            assert!(!home.shows(tutorial.title));
         }
     }
-    assert!(!learn::visible(&home.app()), "the panel is not shown before a choice");
-    home.click("Draw paths with the Pen");
-    let app = home.app();
-    assert!(learn::visible(&app), "a tutorial shows the Learn panel");
-    assert_eq!(app.ui.learn, View { tab: Tab::Skills, skill: Some("draw"), tutorial: Some("pen-paths") });
-    assert!(app.session.documents().is_empty(), "no document is opened");
-    assert!(crate::menus::home_showing(&app), "Home stays");
-    drop(app);
-    home.click("Quick skill guide");
-    assert_eq!(home.app().ui.learn, View { tab: Tab::Skills, skill: None, tutorial: None }, "the guide shows the list of skills");
+    assert!(home.shows("More Settings"));
 }
 
-/// Home shown over open documents has the Learn section too; a tutorial chosen there leaves the
-/// documents and the active one as they are.
+/// A compact Home leaves documents and the active one as they are.
 #[test]
-fn home_learn_section_over_open_documents_leaves_them_as_they_are() {
-    use crate::panels::learn::{self, Tab, View};
+fn compact_home_preserves_open_documents() {
     let mut app = app_with_doc();
     app.run("file.new", json!({})).unwrap();
     app.run("document.activate", json!({"index": 0})).unwrap();
     app.run("app.home", json!({})).unwrap();
     let mut home = home_screen(app);
-    home.click("Add a gradient");
+    assert!(!home.shows("Add a gradient"));
+    assert!(!home.shows("Community"));
     let app = home.app();
-    assert!(learn::visible(&app));
-    assert_eq!(app.ui.learn, View { tab: Tab::Skills, skill: Some("color"), tutorial: Some("gradient") });
     assert_eq!((app.session.documents().len(), app.session.active_index()), (2, Some(0)), "the documents stay as they are");
     assert!(crate::menus::home_showing(&app), "Home stays over the documents");
 }

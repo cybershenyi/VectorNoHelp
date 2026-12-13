@@ -17,6 +17,7 @@ use craft::ui::style::{SurfaceKind, Variant};
 use egui::Ui;
 use serde_json::json;
 
+use crate::i18n::{Lang, LangExt as _};
 use crate::state::{ROTATE_VIEW_ANGLES, zoom_label};
 use crate::{VectorcraftApp, brand, menus};
 
@@ -52,8 +53,12 @@ const PALETTE: &str = "help.commandPalette";
 enum Trailing {
     /// The Safe Mode label, shown only in Safe Mode.
     Safe,
-    /// The community button.
-    Discord,
+    /// The quick interface-language switch.
+    Language,
+    /// The quick brightness switch.
+    Theme,
+    /// The quick UI-scaling switch.
+    Scale,
     /// The search icon that opens the command palette.
     Search,
     /// The workspace switcher.
@@ -62,14 +67,17 @@ enum Trailing {
 
 impl Trailing {
     /// The controls in the order they are drawn.
-    const SHOWN: [Trailing; 4] = [Trailing::Discord, Trailing::Search, Trailing::Safe, Trailing::Switcher];
+    const SHOWN: [Trailing; 6] =
+        [Trailing::Language, Trailing::Theme, Trailing::Scale, Trailing::Search, Trailing::Safe, Trailing::Switcher];
 
-    /// The rank the bar gives it up in, lowest first: Discord, then the search. Each is also in a menu, so a hidden one
-    /// goes nowhere. Safe Mode and the switcher always show.
+    /// The rank the bar gives it up in, lowest first: the quick switches, then the search. Each is also in a menu, so
+    /// a hidden one goes nowhere. Safe Mode and the switcher always show.
     fn rank(self) -> Option<u8> {
         match self {
-            Trailing::Discord => Some(1),
-            Trailing::Search => Some(2),
+            Trailing::Language => Some(1),
+            Trailing::Theme => Some(2),
+            Trailing::Scale => Some(3),
+            Trailing::Search => Some(4),
             Trailing::Safe | Trailing::Switcher => None,
         }
     }
@@ -83,7 +91,9 @@ impl Trailing {
                     app.run("help.safeMode", json!({})).ok();
                 }
             }
-            Trailing::Discord => crate::community::discord_button(app, ui),
+            Trailing::Language => language_switch(app, ui),
+            Trailing::Theme => theme_switch(app, ui),
+            Trailing::Scale => scale_switch(app, ui),
             // Named as production's search, not after the command's menu row.
             Trailing::Search => {
                 IconButton::command(IconId::new("search"), PALETTE).label(tl!("Search commands")).show(ui);
@@ -94,11 +104,51 @@ impl Trailing {
     }
 }
 
+/// Quick interface-language switch: shows the other language's own name; a click sets `interfaceLanguage`.
+fn language_switch(app: &mut VectorcraftApp, ui: &mut Ui) {
+    let target = language_target();
+    let shown = Button::new(target.name()).variant(Variant::GHOST).tooltip(tl!("Interface Language")).show(ui);
+    if shown.clicks > 0 {
+        app.run("prefs.set", json!({"key": "interfaceLanguage", "value": target.code()})).ok();
+    }
+}
+
+/// The language the quick switch offers: the other one, so the button names it in its own words.
+fn language_target() -> Lang {
+    if crate::i18n::current().code().starts_with("zh") { Lang::EN } else { Lang::from_code("zh-hans").unwrap_or(Lang::EN) }
+}
+
+/// Quick brightness switch: light and the default dark theme trade places; a click sets `uiBrightness`.
+fn theme_switch(app: &mut VectorcraftApp, ui: &mut Ui) {
+    let (label, next) = if app.session.prefs.ui_brightness == "light" {
+        (tl!("Dark"), "mediumDark")
+    } else {
+        (tl!("Light"), "light")
+    };
+    let shown = Button::new(label).variant(Variant::GHOST).tooltip(tl!("Appearance")).show(ui);
+    if shown.clicks > 0 {
+        app.run("prefs.set", json!({"key": "uiBrightness", "value": next})).ok();
+    }
+}
+
+/// The quick UI-scaling steps: click cycles through them.
+const SCALES: [f64; 5] = [0.75, 1.0, 1.25, 1.5, 2.0];
+
+/// Quick UI-scaling switch: shows the current percentage; a click sets the next step of `uiScaling`.
+fn scale_switch(app: &mut VectorcraftApp, ui: &mut Ui) {
+    let current = app.session.prefs.ui_scaling;
+    let next = SCALES.iter().copied().find(|scale| *scale > current + 0.001).unwrap_or(SCALES[0]);
+    let shown = Button::new(format!("{:.0}%", current * 100.0)).variant(Variant::GHOST).tooltip(tl!("UI Scaling")).show(ui);
+    if shown.clicks > 0 {
+        app.run("prefs.set", json!({"key": "uiScaling", "value": next})).ok();
+    }
+}
+
 /// The start of the bar: the brand mark (the OS draws its own icon in a native frame), Home and the menus.
 fn leading(ui: &mut Ui, app: &mut VectorcraftApp) {
     if !matches!(WindowHost::of(ui.ctx()).frame(), Frame::Native) {
         let image = || (*brand::image()).clone();
-        Picture::new(tl!("VectorCraft"), brand::BRAND_KEY, &image).show(ui);
+        Picture::new(crate::os_window::name(), brand::BRAND_KEY, &image).show(ui);
     }
     let mut home = menus::home_showing(app);
     let before = home;
@@ -134,18 +184,28 @@ fn trailing(ui: &mut Ui, app: &mut VectorcraftApp) {
     });
 }
 
-/// The application bar, the body of the shell's title bar: brand mark, Home and menus, then Discord,
-/// the search and the workspace switcher at the end. The title bar draws
+/// The application bar, the body of the shell's title bar: brand mark, Home and menus, then the quick language,
+/// brightness and UI-scaling switches, the search and the workspace switcher at the end. The title bar draws
 /// the caption buttons and drags the window; it shows the title only while the menus are in the macOS
 /// menu bar, where the bar has the room the menus leave.
 pub fn app_bar(ui: &mut Ui, _cx: &mut BodyCx<'_>, app: &mut VectorcraftApp) {
+    bar(ui, app);
+}
+
+/// [`app_bar`] without the body context it never reads, for tests that show the bar alone.
+#[cfg(test)]
+pub(crate) fn app_bar_for_test(ui: &mut Ui, app: &mut VectorcraftApp) {
+    bar(ui, app);
+}
+
+fn bar(ui: &mut Ui, app: &mut VectorcraftApp) {
     let titled = app.services.native_menu.is_some();
     let app = RefCell::new(app);
     // Both closures need the app; the bar runs them one after the other.
     let start = |ui: &mut Ui, _: &mut BodyCx<'_>| leading(ui, &mut app.borrow_mut());
     let end = |ui: &mut Ui, _: &mut BodyCx<'_>| trailing(ui, &mut app.borrow_mut());
-    // A nightly's window and Dock entry carry its own name, so they never read as the stable app's.
-    let title = if crate::os_window::stable_services_allowed() { tl!("VectorCraft") } else { crate::os_window::name() };
+    // The build's own name: the fork's window never reads as the upstream app's.
+    let title = crate::os_window::name();
     let out = if titled {
         TitleBar::new().surface(SurfaceKind::Background).show_titled(ui, Title::new(title), start, end)
     } else {
@@ -173,7 +233,7 @@ fn window_title_named(app: &VectorcraftApp, app_name: &str) -> String {
     let title = app
         .session
         .active()
-        .map(|d| format!("{}{} \u{2014} {app_name}", if d.is_dirty() { "*" } else { "" }, d.title()))
+        .map(|d| format!("{}{} \u{2014} {app_name}", if d.is_dirty() { "*" } else { "" }, d.tab_alias.clone().unwrap_or_else(|| d.title())))
         .unwrap_or_else(|| app_name.to_string());
     if vectorcraft_plugins::safe_mode::active() { format!("{title} ({})", tl!("Safe Mode")) } else { title }
 }

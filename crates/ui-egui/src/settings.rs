@@ -16,8 +16,8 @@ pub struct AppSettings {
 }
 
 impl Settings for AppSettings {
-    const APP_ID: &'static str = "vectorcraft";
-    const FOLDER_NAME: &'static str = "VectorCraft";
+    const APP_ID: &'static str = crate::os_window::SETTINGS_APP_ID;
+    const FOLDER_NAME: &'static str = crate::os_window::PREFS_FOLDER;
     const SCHEMA_VERSION: u32 = 1;
 }
 
