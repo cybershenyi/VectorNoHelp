@@ -1,3 +1,5 @@
+<img src="assets/app-icon/vectornohelp-128.png" alt="Vector不求人应用图标" width="128" height="128">
+
 # Vector不求人（VectorNoHelp）
 
 基于 [VectorCraft](https://github.com/storytold/vectorcraft) 的矢量绘图和 PDF 编辑工具。
