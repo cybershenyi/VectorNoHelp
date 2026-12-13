@@ -2,7 +2,7 @@
 
 # Vector不求人（VectorNoHelp）
 
-基于 [VectorCraft](https://github.com/storytold/vectorcraft) 的矢量绘图和 PDF 编辑工具。
+基于 [VectorCraft](https://github.com/storytold/vectorcraft) 的矢量绘图和 PDF 编辑工具，按照我自己的工作流，做了一些小小的优化，尤其是对于中文的PDF，可能不会长期更新，因为感觉大部分功能都被隔壁Figcraft所替代了。
 
 - 换用白鹅钢笔图标，精简首页，移除教程和社区链接。
 - 双击文档标签或右键选择「重命名」即可修改名称。
